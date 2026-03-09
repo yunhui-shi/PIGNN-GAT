@@ -28,8 +28,8 @@ def physics_informed_loss(
     T_PV: torch.Tensor,    # (B, n) binary
     T_SL: torch.Tensor,    # (B, n) binary
     w1: float = 1.0,
-    w2: float = 100.0,
-    w3: float = 100.0,
+    w2: float = 1.0,
+    w3: float = 1.0,
 ):
     """
     Compute physics-informed LOSS = w1*loss1 + w2*loss2 + w3*loss3.
@@ -61,39 +61,34 @@ def physics_informed_loss(
     S_inv_abs = safe_reciprocal(S_abs)  # (B, n)
 
     dS = S_hat - S_known  # (B, n) complex
-    #print first element of the tensor
-    # print(f"dS: {dS[0,0]}, S_known: {S_known[0,0]}")
-    
-    # PQ contribution: |dS| for all (P & Q mismatch)
+
     PQ_term = dS.abs() * T_PQ  # (B, n)
     # PV contribution: |Real(dS)| for P mismatch only
     PV_term = dS.real.abs() * T_PV  # (B, n)
 
-    D1 = S_inv_abs * (PQ_term + PV_term)  # (B, n)
+    D1 = (PQ_term) * S_inv_abs  # (B, n)
+    D2 = (PV_term) * S_inv_abs  # (B, n)
     loss1 = D1.mean(dim=-1).mean()         # scalar
+    loss2 = D2.mean(dim=-1).mean()         # scalar
 
     # ------------------------------------------------------------------ #
     # Eq. (11): D2 = ||V_hat| ∘ (T_PV + T_SL) - V_known| ∘ |V^{-1}|
     V_hat_mag = V_hat.abs()  # (B, n)
     T_PVSL = (T_PV + T_SL).clamp(0, 1)
 
-    V_known_safe = V_known.clone()
-    # Replace zeros in V_known with mean for reciprocal
-    V_inv = safe_reciprocal(V_known_safe)  # (B, n)
-
-    D2 = (V_hat_mag * T_PVSL - V_known).abs() * V_inv  # (B, n)
-    loss2 = D2.mean(dim=-1).mean()
-
-    # ------------------------------------------------------------------ #
-    # Eq. (13): D3 = |Imag(V_hat) ∘ T_SL| ∘ |V^{-1}|
-    D3 = (V_imag * T_SL).abs() * V_inv  # (B, n)
+    D3 = (V_hat_mag * T_PVSL - V_known).abs() # (B, n)
     loss3 = D3.mean(dim=-1).mean()
 
     # ------------------------------------------------------------------ #
-    # Eq. (7): LOSS = w1*loss1 + w2*loss2 + w3*loss3
-    total_loss = w1 * loss1 + w2 * loss2 + w3 * loss3
+    # Eq. (13): D4 = |Imag(V_hat) ∘ T_SL| ∘ |V^{-1}|
+    D4 = (V_imag * T_SL).abs()  # (B, n)
+    loss4 = D4.mean(dim=-1).mean()
 
-    return total_loss, loss1, loss2, loss3, D1, D2, D3
+    # ------------------------------------------------------------------ #
+    # Eq. (7): LOSS = w1*loss1 + w2*loss2 + w3*loss3
+    total_loss = w1 * (loss1 + loss2) + w2 * loss3 + w3 * loss4
+
+    return total_loss, loss1, loss2, loss3, loss4, D1, D2, D3, D4  
 
 def mse_loss_supervised(
     V_real_pred: torch.Tensor,

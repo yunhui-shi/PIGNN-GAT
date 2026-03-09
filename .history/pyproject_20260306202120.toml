@@ -1,0 +1,21 @@
+[project]
+name = "pignn"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "lxml>=6.0.2",
+    "matplotlib>=3.10.8",
+    "numba>=0.64.0",
+    "pandapower>=3.4.0",
+    "setuptools>=82.0.0",
+    "tensorboard>=2.20.0",
+    "torch>=2.10.0",
+]
+[pip]
+index-url = "https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple"
+[tool.uv.pip]
+index-url = "https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple"
+[tool.uv]
+index-url = "https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple"

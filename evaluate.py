@@ -43,7 +43,7 @@ def evaluate_single_sample(model, net, device):
         V_real_pred, V_imag_pred = model(H_t, Y_t)
         t_pignn = time.time() - t0
 
-        loss, l1, l2, l3, D1, D2, D3 = physics_informed_loss(
+        loss, l1, l2, l3, l4, D1, D2, D3, D4 = physics_informed_loss(
             V_real_pred, V_imag_pred, Y_t, S_t, V_kn_t,
             T_PQ_t, T_PV_t, T_SL_t
         )
@@ -80,8 +80,8 @@ def evaluate_test_set(model_path: str, n_test: int = 100):
 
     model = PIGNN(
         in_features=3,
-        d_model=ckpt.get('d_model', 64),
-        d_ff=ckpt.get('d_ff', 128),
+        d_model=ckpt.get('d_model', 256),
+        d_ff=ckpt.get('d_ff', 256),
         n_gat_blocks=ckpt.get('n_gat_blocks', 2),
         n_heads=ckpt.get('n_heads', 4),
         n_buses=n_buses,

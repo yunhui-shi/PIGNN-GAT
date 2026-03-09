@@ -3,8 +3,6 @@
 Pre-training (self-supervised, physics-informed loss) and
 fine-tuning (supervised, MSE loss) for PIGNN.
 """
-
-from pandapower import next_bus
 import torch
 import torch.optim as optim
 from torch.utils.data import DataLoader, random_split
@@ -30,6 +28,7 @@ def pretrain_epoch(model: PIGNN, loader: DataLoader,
     total_l1 = 0.0
     total_l2 = 0.0
     total_l3 = 0.0
+    total_l4 = 0.0
 
     for batch in loader:
         batch = batch_to_device(batch, device)
@@ -40,11 +39,10 @@ def pretrain_epoch(model: PIGNN, loader: DataLoader,
         T_PQ = batch['T_PQ']
         T_PV = batch['T_PV']
         T_SL = batch['T_SL']
-
         optimizer.zero_grad()
         V_real_pred, V_imag_pred = model(H, Y)
 
-        loss, l1, l2, l3, *_ = physics_informed_loss(
+        loss, l1, l2, l3, l4, _, _, _, _ = physics_informed_loss(
             V_real_pred, V_imag_pred, Y, S_known, V_known,
             T_PQ, T_PV, T_SL
         )
@@ -53,14 +51,15 @@ def pretrain_epoch(model: PIGNN, loader: DataLoader,
             continue
 
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=10.0)
         optimizer.step()
         total_loss += loss.item()
         total_l1 += l1.item()
         total_l2 += l2.item()
         total_l3 += l3.item()
+        total_l4 += l4.item()
 
-    return total_loss / max(len(loader), 1), total_l1 / max(len(loader), 1), total_l2 / max(len(loader), 1), total_l3 / max(len(loader), 1)
+    return total_loss / max(len(loader), 1), total_l1 / max(len(loader), 1), total_l2 / max(len(loader), 1), total_l3 / max(len(loader), 1), total_l4 / max(len(loader), 1)
 
 
 def finetune_epoch(model: PIGNN, loader: DataLoader,
@@ -94,7 +93,7 @@ def finetune_epoch(model: PIGNN, loader: DataLoader,
         if torch.isnan(loss):
             continue
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=10.0)
         optimizer.step()
         total_loss += loss.item()
 
@@ -112,8 +111,8 @@ def train_pignn(
     batch_size: int = 32,
     lr_pretrain: float = 1e-4,
     lr_finetune: float = 5e-4,
-    d_model: int = 64,
-    d_ff: int = 128,
+    d_model: int = 256,
+    d_ff: int = 256,
     n_gat_blocks: int = 2,
     n_heads: int = 4,
     save_path: str = 'pignn_case39.pt',
@@ -192,15 +191,15 @@ def train_pignn(
     print("STAGE 1: Pre-training (Physics-Informed Loss)")
     print("="*60)
     optimizer_pre = optim.Adamax(model.parameters(), lr=lr_pretrain)
-    scheduler_pre = optim.lr_scheduler.StepLR(optimizer_pre, step_size=10, gamma=0.5)
+    scheduler_pre = optim.lr_scheduler.StepLR(optimizer_pre, step_size=50, gamma=0.8)
 
     best_pretrain_loss = float('inf')
     for epoch in range(pretrain_epochs):
-        loss, l1, l2, l3 = pretrain_epoch(model, pretrain_loader, optimizer_pre, device)
+        loss, l1, l2, l3, l4 = pretrain_epoch(model, pretrain_loader, optimizer_pre, device)
         scheduler_pre.step()
         if (epoch + 1) % 5 == 0 or epoch == 0:
             print(f"  Epoch [{epoch+1:3d}/{pretrain_epochs}] | "
-                  f"Physics Loss: {loss:.6f} | L1: {l1:.6f} | L2: {l2:.6f} | L3: {l3:.6f}")
+                  f"Physics Loss: {loss:.6f} | L1: {l1:.6f} | L2: {l2:.6f} | L3: {l3:.6f} | L4: {l4:.6f}")
         if loss < best_pretrain_loss:
             best_pretrain_loss = loss
             torch.save({'model_state': model.state_dict(),

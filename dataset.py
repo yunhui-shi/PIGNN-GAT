@@ -126,7 +126,10 @@ def perturb_loads_gens(net: pp.pandapowerNet, scale_range=(0.8, 1.2)):
         net.load.at[idx, 'q_mvar'] *= f
     for idx in net.gen.index:
         f = np.random.uniform(lo, hi)
-        net.gen.at[idx, 'p_mw'] *= f
+        if net.gen.at[idx, 'p_mw'] <= net.gen.at[idx, 'max_p_mw']:
+            net.gen.at[idx, 'p_mw'] *= f
+        else:
+            net.gen.at[idx, 'p_mw'] = net.gen.at[idx, 'max_p_mw']
     return net
 
 def is_network_connected(net: pp.pandapowerNet) -> bool:

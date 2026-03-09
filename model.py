@@ -173,8 +173,8 @@ class PIGNN(nn.Module):
     def __init__(
         self,
         in_features: int = 3,    # real(S), imag(S), V
-        d_model: int = 64,
-        d_ff: int = 128,
+        d_model: int = 256,
+        d_ff: int = 256,
         n_gat_blocks: int = 2,
         n_heads: int = 4,
         n_buses: int = 39,       # known at train time for FC layers
